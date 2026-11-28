@@ -5,19 +5,24 @@
 // actions wire father_id / mother_id / spouses automatically.
 "use client";
 
-import { useEffect, useState } from "react";
-import { RELATIONS, type Person, type Relation } from "@/lib/types";
+import { useEffect, useMemo, useState } from "react";
+import { RELATIONS, type Person, type Relation, type SpouseLink } from "@/lib/types";
 import { addRelative, addRootPerson, linkRelative } from "@/app/trees/[id]/actions";
+import { relationsOf } from "./tree-graph";
+import { displayName } from "./MemberCard";
 
 export default function AddRelativeForm({
   treeId,
   persons,
+  spouses,
   initialRelativeToId,
   onDone,
   bare,
 }: {
   treeId: string;
-  persons: Pick<Person, "id" | "given_name" | "family_name">[];
+  persons: Person[];
+  /** Spouse links, so the form can list the selected person's relations. */
+  spouses?: SpouseLink[];
   /** Pre-select "relative of" — used by the card quick-add modal. */
   initialRelativeToId?: string;
   /** Called shortly after a successful add — lets a modal close itself. */
@@ -53,6 +58,16 @@ export default function AddRelativeForm({
 
   const linkMode = !isFirst && mode === "link";
   const linkCandidates = persons.filter((p) => p.id !== relativeToId);
+  // Recorded relations of the person the new relative attaches to, so a
+  // father/mother/spouse that already exists is visible before choosing.
+  const relOfSelected = useMemo(
+    () => (isFirst ? null : relationsOf(persons, spouses ?? [], relativeToId)),
+    [isFirst, persons, spouses, relativeToId]
+  );
+  const selectedName = (() => {
+    const t = persons.find((p) => p.id === relativeToId);
+    return t ? displayName(t) : "…";
+  })();
 
   async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -139,6 +154,40 @@ export default function AddRelativeForm({
               ))}
             </select>
           </div>
+          {/* What {selectedName} already has — the guard against adding
+              a father when one is recorded, a second spouse by mistake,
+              or a duplicate sibling. Updates with the picker above. */}
+          {relOfSelected && (
+            <div className="bg-stone-50 border border-stone-200 rounded-lg px-3 py-2 text-sm space-y-1">
+              <p className="font-semibold text-xs uppercase tracking-wide text-stone-500">
+                {selectedName} already has
+              </p>
+              {[
+                ["Father", relOfSelected.father ? displayName(relOfSelected.father) : null],
+                ["Mother", relOfSelected.mother ? displayName(relOfSelected.mother) : null],
+                ["Spouse", relOfSelected.spouse ? displayName(relOfSelected.spouse) : null],
+                [
+                  "Children",
+                  relOfSelected.children.length > 0
+                    ? relOfSelected.children.map(displayName).join(", ")
+                    : null,
+                ],
+                [
+                  "Siblings",
+                  relOfSelected.siblings.length > 0
+                    ? relOfSelected.siblings.map(displayName).join(", ")
+                    : null,
+                ],
+              ].map(([label, value]) => (
+                <div key={label} className="flex gap-2">
+                  <span className="text-stone-400 w-20 shrink-0">{label}</span>
+                  <span className={value ? "text-stone-700" : "text-stone-400 italic"}>
+                    {value ?? "Not recorded"}
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
           {/* Live preview so a wrong relation choice is obvious before submit. */}
           <p className="text-sm bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
             Will add <b>{givenName.trim() || "a new person"}</b> as{" "}

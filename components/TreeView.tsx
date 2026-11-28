@@ -19,7 +19,7 @@ import DescendantChartView from "./DescendantChartView";
 import TimelineView from "./TimelineView";
 import MapView from "./MapView";
 import { displayName } from "./MemberCard";
-import { layoutSingleTree, defaultAncestorFocus, defaultDescendantFocus } from "./tree-graph";
+import { layoutSingleTree, defaultAncestorFocus, defaultDescendantFocus, relationsOf } from "./tree-graph";
 
 type View = "pedigree" | "circles" | "list" | "chart" | "fan" | "hourglass" | "descendant" | "timeline" | "map";
 
@@ -383,6 +383,7 @@ export default function TreeView({
     onDelete: handleDelete,
     onAdd: setAddingFor,
     onJumpBirthFamily: jumpToUnit,
+    getRelations: (p) => relationsOf(persons, spouses, p.id),
   };
 
   const viewButton = (v: View, title: string, glyph: React.ReactNode) => (
@@ -461,28 +462,40 @@ export default function TreeView({
         {viewButton("list", "Outline view", <ListGlyph />)}
       </div>
 
-      {/* ancestor-chart focus picker */}
+      {/* ancestor-chart focus picker + what this view shows.
+          Focus views show a slice of the tree by design, not everyone:
+          say so plainly, so a relation that lives outside the slice
+          doesn't read as missing data. */}
       {(view === "chart" || view === "fan" || view === "hourglass" || view === "descendant") && effectiveFocusId && (
-        <div className="absolute top-3 left-3 z-10 flex items-center gap-2 bg-white/95 border border-stone-200 rounded-full shadow-sm pl-3 pr-1.5 py-1">
-          <label htmlFor="vv-focus" className="text-xs text-stone-500">
-            Focus
-          </label>
-          <div className="w-44">
-            <select
-              id="vv-focus"
-              value={effectiveFocusId}
-              onChange={(e) => setFocusId(e.target.value)}
-              className="!rounded-full !py-1 text-sm"
-            >
-              {[...persons]
-                .sort((a, b) => displayName(a).localeCompare(displayName(b)))
-                .map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {displayName(p)}
-                  </option>
-                ))}
-            </select>
+        <div className="absolute top-3 left-3 z-10 flex flex-col items-start gap-1">
+          <div className="flex items-center gap-2 bg-white/95 border border-stone-200 rounded-full shadow-sm pl-3 pr-1.5 py-1">
+            <label htmlFor="vv-focus" className="text-xs text-stone-500">
+              Focus
+            </label>
+            <div className="w-44">
+              <select
+                id="vv-focus"
+                value={effectiveFocusId}
+                onChange={(e) => setFocusId(e.target.value)}
+                className="!rounded-full !py-1 text-sm"
+              >
+                {[...persons]
+                  .sort((a, b) => displayName(a).localeCompare(displayName(b)))
+                  .map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {displayName(p)}
+                    </option>
+                  ))}
+              </select>
+            </div>
           </div>
+          <p className="text-[11px] text-stone-500 bg-white/85 rounded-full px-2.5 py-0.5 shadow-sm">
+            {view === "chart" || view === "fan"
+              ? "Ancestors of the focus person only — spouse, siblings and children live in the Pedigree view."
+              : view === "hourglass"
+                ? "Focus couple, ancestors above, descendants below — the spouse's own parents are not shown."
+                : "Descendants of the focus couple only — the spouse's parents are not shown."}
+          </p>
         </div>
       )}
 
@@ -566,6 +579,8 @@ export default function TreeView({
         <EditPersonModal
           treeId={treeId}
           person={editing}
+          persons={persons}
+          spouses={spouses}
           onClose={() => setEditing(null)}
         />
       )}
@@ -573,6 +588,7 @@ export default function TreeView({
         <AddRelativeModal
           treeId={treeId}
           persons={persons}
+          spouses={spouses}
           relativeTo={addingFor}
           onClose={() => setAddingFor(null)}
         />

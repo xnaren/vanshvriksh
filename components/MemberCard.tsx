@@ -6,6 +6,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { Person } from "@/lib/types";
+import type { PersonRelations } from "./tree-graph";
 
 /* ---------- tiny inline icons (no emoji) ---------- */
 
@@ -131,8 +132,9 @@ function DetailRow({ label, value }: { label: string; value?: string | null }) {
   );
 }
 
-function MemberTooltip({ p }: { p: Person }) {
+function MemberTooltip({ p, relations }: { p: Person; relations?: PersonRelations }) {
   const life = lifespan(p);
+  const names = (list: Person[]) => list.map(displayName).join(", ");
   return (
     <div className="bg-white border border-stone-200 rounded-lg shadow-xl p-3 w-64 space-y-1">
       <div className="font-semibold text-sm">
@@ -157,6 +159,17 @@ function MemberTooltip({ p }: { p: Person }) {
         <DetailRow label="Native place" value={p.native_place} />
         <DetailRow label="Lives in" value={p.current_location} />
         <DetailRow label="Status" value={p.is_living ? "Living" : undefined} />
+        {relations && (
+          <div className="pt-1 mt-1 border-t border-stone-100 space-y-1">
+            <DetailRow label="Father" value={relations.father ? displayName(relations.father) : null} />
+            <DetailRow label="Mother" value={relations.mother ? displayName(relations.mother) : null} />
+            <DetailRow label="Spouse" value={relations.spouse ? displayName(relations.spouse) : null} />
+            <DetailRow
+              label="Children"
+              value={relations.children.length > 0 ? names(relations.children) : null}
+            />
+          </div>
+        )}
         {p.notes && (
           <div className="text-xs text-stone-600 pt-1 border-t border-stone-100 mt-1">
             {p.notes}
@@ -176,6 +189,7 @@ export default function MemberCard({
   onEdit,
   onDelete,
   onAdd,
+  relations,
 }: {
   p: Person;
   canEdit: boolean;
@@ -184,6 +198,8 @@ export default function MemberCard({
   onEdit: (p: Person) => void;
   onDelete: (p: Person) => void;
   onAdd: (p: Person) => void;
+  /** Recorded relations, shown in the hover tooltip when provided. */
+  relations?: PersonRelations;
 }) {
   const name = displayName(p);
   const details = detailsLine(p);
@@ -318,7 +334,7 @@ export default function MemberCard({
           className="fixed z-50"
           style={{ left: tip.x, top: -9999 }}
         >
-          <MemberTooltip p={p} />
+          <MemberTooltip p={p} relations={relations} />
         </div>
       )}
     </div>

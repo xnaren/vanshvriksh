@@ -161,6 +161,48 @@ export function buildFamilyUnits(
   return units;
 }
 
+/** A person's recorded relations, resolved against the whole tree.
+ *  Shared by the card hover tooltip (MemberCard) and the edit/add
+ *  modals, so "what is already recorded" is computed one way only.
+ *  Spouse follows partnerOf (last link wins when several are recorded);
+ *  children/siblings come from father_id/mother_id, so a child of a
+ *  second union still shows under their recorded parents. */
+export interface PersonRelations {
+  father?: Person;
+  mother?: Person;
+  spouse?: Person;
+  children: Person[];
+  siblings: Person[];
+}
+
+export function relationsOf(
+  persons: Person[],
+  spouses: SpouseLink[],
+  personId: string
+): PersonRelations {
+  const graph = buildTreeGraph(persons, spouses);
+  const p = graph.byId.get(personId);
+  if (!p) return { children: [], siblings: [] };
+  const father = p.father_id ? graph.byId.get(p.father_id) : undefined;
+  const mother = p.mother_id ? graph.byId.get(p.mother_id) : undefined;
+  const spouseId = graph.partnerOf.get(p.id);
+  const spouse = spouseId ? graph.byId.get(spouseId) : undefined;
+  const children = [...(graph.childrenOf.get(p.id) ?? [])];
+  const siblings: Person[] = [];
+  for (const sib of persons) {
+    if (sib.id === p.id) continue;
+    const sharesParent =
+      (p.father_id !== null && sib.father_id === p.father_id) ||
+      (p.mother_id !== null && sib.mother_id === p.mother_id) ||
+      (p.father_id !== null && sib.mother_id === p.father_id) ||
+      (p.mother_id !== null && sib.father_id === p.mother_id);
+    if (sharesParent && !siblings.some((s) => s.id === sib.id)) {
+      siblings.push(sib);
+    }
+  }
+  return { father, mother, spouse, children, siblings };
+}
+
 /* ======================================================================
  * Single-tree graph layout (pedigree view).
  *
@@ -1035,30 +1077,36 @@ export function layoutHourglass(
   };
 
   // ---- descendants ------------------------------------------------------
+  // Couple key containing a person, mirroring addCouple's husband-left
+  // ordering (key = the male partner's id when exactly one partner is
+  // male, else the person's own id). Lets downChildren host each child
+  // under exactly one couple without needing the unit to exist yet.
+  const coupleKeyFor = (pid: string): string => {
+    const p = graph.byId.get(pid)!;
+    const sp = spouseOf(p);
+    if (!sp) return pid;
+    if (sp.gender === "male" && p.gender !== "male") return sp.id;
+    return pid;
+  };
   const downChildren = (u: HU): Person[] => {
-    // Children hosted here come through a member of this couple; a
-    // child with both parents recorded belongs to the couple matching
-    // both, otherwise to the recorded parent's couple. Dedupe by id,
-    // sisters first (the pedigree sibling rule).
-    const memberIds = new Set([u.main.id, u.pair?.id].filter(Boolean) as string[]);
+    // Hosting rule (father-first, matching the pedigree's parentUnitOf):
+    // a child belongs to exactly one couple — the couple containing
+    // their father when the father is recorded, else their mother's.
+    // The old rule skipped a child whose other parent was not this
+    // member's recorded partner, so a child of a second union vanished
+    // from the chart entirely when the parents were not a couple
+    // (probe test-focus-missing.cjs: first-union child dropped).
     const out: Person[] = [];
-    for (const m of [u.main, u.pair]) {
-      if (!m) continue;
-      for (const c of graph.childrenOf.get(m.id) ?? []) {
-        if (out.some((o) => o.id === c.id)) continue;
-        const otherParent =
-          c.father_id === m.id ? c.mother_id : c.father_id;
-        if (otherParent && graph.byId.has(otherParent) && !memberIds.has(otherParent)) {
-          // The child's other parent is someone else — the child
-          // belongs to this couple only if that other parent is not
-          // part of any couple in this hourglass' bloodline path;
-          // simplest truthful rule: host here only when the other
-          // parent is this member's recorded partner or unrecorded.
-          const partner = spouseOf(m);
-          if (partner && partner.id !== otherParent) continue;
-        }
-        out.push(c);
-      }
+    for (const c of persons) {
+      const hostId =
+        c.father_id && graph.byId.has(c.father_id)
+          ? c.father_id
+          : c.mother_id && graph.byId.has(c.mother_id)
+            ? c.mother_id
+            : null;
+      if (!hostId || coupleKeyFor(hostId) !== u.key) continue;
+      if (out.some((o) => o.id === c.id)) continue;
+      out.push(c);
     }
     const rank = (p: Person) =>
       p.gender === "female" ? 0 : p.gender === "male" ? 2 : 1;
@@ -1290,7 +1338,7 @@ export function layoutHourglass(
 }
 
 /* ======================================================================
- * Descendant chart layout (the Nehru sample chart, for a real tree).
+ * Descendant chart layout (the sample-chart style, for a real tree).
  *
  * Focus couple at the top row, descendants flowing below, generation
  * by generation: couples sit side by side joined by a marriage link,
@@ -1348,30 +1396,36 @@ export function layoutDescendantChart(
   };
   const rank = (p: Person) =>
     p.gender === "female" ? 0 : p.gender === "male" ? 2 : 1;
+  // Couple key containing a person, mirroring addCouple's husband-left
+  // ordering. Lets downChildren host each child under exactly one
+  // couple without needing the unit to exist yet.
+  const coupleKeyFor = (pid: string): string => {
+    const p = graph.byId.get(pid)!;
+    const sp = spouseOf(p);
+    if (!sp) return pid;
+    if (sp.gender === "male" && p.gender !== "male") return sp.id;
+    return pid;
+  };
   const downChildren = (u: DU): Person[] => {
-    // Same hosting rule as the hourglass descendants: a child with
-    // both parents recorded belongs to the couple matching both,
-    // otherwise to the recorded parent's couple. Sisters first.
-    const memberIds = new Set(
-      [u.main.id, u.pair?.id].filter(Boolean) as string[]
-    );
+    // Hosting rule (father-first, matching the pedigree's parentUnitOf):
+    // a child belongs to exactly one couple — the couple containing
+    // their father when the father is recorded, else their mother's.
+    // The old rule skipped a child whose other parent was not this
+    // member's recorded partner, so a child of a second union vanished
+    // from the chart entirely when the parents were not a couple
+    // (probe test-focus-missing.cjs: first-union child dropped).
+    // Sisters first (the pedigree sibling rule).
     const out: Person[] = [];
-    for (const m of [u.main, u.pair]) {
-      if (!m) continue;
-      for (const c of graph.childrenOf.get(m.id) ?? []) {
-        if (out.some((o) => o.id === c.id)) continue;
-        const otherParent =
-          c.father_id === m.id ? c.mother_id : c.father_id;
-        if (
-          otherParent &&
-          graph.byId.has(otherParent) &&
-          !memberIds.has(otherParent)
-        ) {
-          const partner = spouseOf(m);
-          if (partner && partner.id !== otherParent) continue;
-        }
-        out.push(c);
-      }
+    for (const c of persons) {
+      const hostId =
+        c.father_id && graph.byId.has(c.father_id)
+          ? c.father_id
+          : c.mother_id && graph.byId.has(c.mother_id)
+            ? c.mother_id
+            : null;
+      if (!hostId || coupleKeyFor(hostId) !== u.key) continue;
+      if (out.some((o) => o.id === c.id)) continue;
+      out.push(c);
     }
     out.sort((a, b) => rank(a) - rank(b));
     return out;

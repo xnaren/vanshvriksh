@@ -3,16 +3,18 @@
 "use client";
 
 import AddRelativeForm from "./AddRelativeForm";
-import type { Person } from "@/lib/types";
+import type { Person, SpouseLink } from "@/lib/types";
 
 export default function AddRelativeModal({
   treeId,
   persons,
+  spouses,
   relativeTo,
   onClose,
 }: {
   treeId: string;
-  persons: Pick<Person, "id" | "given_name" | "family_name">[];
+  persons: Person[];
+  spouses?: SpouseLink[];
   /** Pre-select "relative of". Omit to let the user pick in the form. */
   relativeTo?: Pick<Person, "id" | "given_name" | "family_name">;
   onClose: () => void;
@@ -48,6 +50,7 @@ export default function AddRelativeModal({
         <AddRelativeForm
           treeId={treeId}
           persons={persons}
+          spouses={spouses}
           initialRelativeToId={relativeTo?.id}
           onDone={onClose}
           bare

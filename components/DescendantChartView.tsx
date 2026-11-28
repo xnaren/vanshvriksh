@@ -1,4 +1,4 @@
-// Descendant chart view: the Nehru sample chart, for a real tree.
+// Descendant chart view: the sample-chart style, for a real tree.
 // Focus couple at the top, descendants flowing below, generation by
 // generation. Couples sit side by side joined by a marriage link
 // (line + circle, as in the sample); children drop from the couple's
@@ -40,6 +40,7 @@ export default function DescendantChartView({
       onEdit={cb.onEdit}
       onDelete={cb.onDelete}
       onAdd={cb.onAdd}
+      relations={cb.getRelations(person)}
     />
   );
   return (

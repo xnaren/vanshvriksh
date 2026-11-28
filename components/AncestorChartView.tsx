@@ -76,6 +76,7 @@ export default function AncestorChartView({
             onEdit={cb.onEdit}
             onDelete={cb.onDelete}
             onAdd={cb.onAdd}
+            relations={cb.getRelations(n.person)}
           />
           {n.hasParents && (
             <button

@@ -49,6 +49,15 @@ function CircleNode({
   cb: ViewCallbacks;
 }) {
   const name = displayName(p);
+  // Circles have no rich hover card, so the native tooltip carries the
+  // recorded relations (same facts as the MemberCard hover elsewhere).
+  const rel = cb.getRelations(p);
+  const titleBits = [name];
+  if (rel.father) titleBits.push(`Father: ${displayName(rel.father)}`);
+  if (rel.mother) titleBits.push(`Mother: ${displayName(rel.mother)}`);
+  if (rel.spouse) titleBits.push(`Spouse: ${displayName(rel.spouse)}`);
+  if (rel.children.length > 0)
+    titleBits.push(`Children: ${rel.children.map(displayName).join(", ")}`);
   const genderTone =
     p.gender === "male"
       ? "bg-sky-100 border-sky-300 text-sky-900"
@@ -60,7 +69,7 @@ function CircleNode({
   return (
     <div
       data-person-id={p.id}
-      title={name}
+      title={titleBits.join("\n")}
       className={`vv-card group relative shrink-0 rounded-full border-2 shadow-sm ${genderTone} flex flex-col items-center justify-center text-center overflow-hidden`}
       style={{ width: NODE_D, height: NODE_D }}
     >

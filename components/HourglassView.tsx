@@ -39,6 +39,7 @@ export default function HourglassView({
       onEdit={cb.onEdit}
       onDelete={cb.onDelete}
       onAdd={cb.onAdd}
+      relations={cb.getRelations(person)}
     />
   );
   return (

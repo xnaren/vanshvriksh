@@ -54,6 +54,7 @@ function UnitRows({
       onEdit={cb.onEdit}
       onDelete={cb.onDelete}
       onAdd={cb.onAdd}
+      relations={cb.getRelations(person)}
     />
   );
 

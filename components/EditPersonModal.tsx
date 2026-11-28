@@ -1,11 +1,14 @@
 // Modal for editing a person's details. Submits to the updatePerson
 // server action, then closes. Rendered by TreeView when a card's Edit
-// button is clicked.
+// button is clicked. Opens with the person's recorded relations listed
+// up top, so an edit never starts from a blank picture of the family.
 "use client";
 
 import { useState } from "react";
-import type { Person } from "@/lib/types";
+import type { Person, SpouseLink } from "@/lib/types";
 import { updatePerson } from "@/app/trees/[id]/actions";
+import { relationsOf } from "./tree-graph";
+import { displayName } from "./MemberCard";
 
 function fullName(p: Person) {
   return `${p.given_name}${p.family_name ? " " + p.family_name : ""}`;
@@ -20,14 +23,20 @@ function initials(p: Person) {
 export default function EditPersonModal({
   treeId,
   person,
+  persons,
+  spouses,
   onClose,
 }: {
   treeId: string;
   person: Person;
+  /** Whole tree, so the modal can list the person's recorded relations. */
+  persons: Person[];
+  spouses: SpouseLink[];
   onClose: () => void;
 }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const rel = relationsOf(persons, spouses, person.id);
 
   async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -68,6 +77,41 @@ export default function EditPersonModal({
             {error}
           </div>
         )}
+
+        {/* Recorded relations — read-only context for the edit. */}
+        <div className="mb-4 bg-stone-50 border border-stone-200 rounded-lg px-3 py-2 text-sm space-y-1">
+          <p className="font-semibold text-xs uppercase tracking-wide text-stone-500">
+            Recorded relations
+          </p>
+          {[
+            ["Father", rel.father ? displayName(rel.father) : null],
+            ["Mother", rel.mother ? displayName(rel.mother) : null],
+            ["Spouse", rel.spouse ? displayName(rel.spouse) : null],
+            [
+              "Children",
+              rel.children.length > 0
+                ? rel.children.map(displayName).join(", ")
+                : null,
+            ],
+            [
+              "Siblings",
+              rel.siblings.length > 0
+                ? rel.siblings.map(displayName).join(", ")
+                : null,
+            ],
+          ].map(([label, value]) => (
+            <div key={label} className="flex gap-2">
+              <span className="text-stone-400 w-20 shrink-0">{label}</span>
+              <span className={value ? "text-stone-700" : "text-stone-400 italic"}>
+                {value ?? "Not recorded"}
+              </span>
+            </div>
+          ))}
+          <p className="text-xs text-stone-400 pt-1">
+            Relations change from the tree (add / link / delete), not from
+            this form.
+          </p>
+        </div>
 
         <form onSubmit={onSubmit} className="space-y-3">
           <div className="flex items-center gap-4">

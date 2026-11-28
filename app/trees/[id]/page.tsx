@@ -78,11 +78,6 @@ export default async function TreePage({
         role={role ?? "public viewer"}
         canEdit={canEdit}
         isOwner={role === "owner"}
-        persons={personList.map((p) => ({
-          id: p.id,
-          given_name: p.given_name,
-          family_name: p.family_name,
-        }))}
         roster={roster}
         fullPersons={personList}
         spouses={spouseList}

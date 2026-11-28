@@ -22,7 +22,7 @@
 
 import { useMemo } from "react";
 import type { Person, SpouseLink } from "@/lib/types";
-import { layoutSingleTree, type LineSide } from "./tree-graph";
+import { layoutSingleTree, type LineSide, type PersonRelations } from "./tree-graph";
 import MemberCard, { displayName } from "./MemberCard";
 
 export interface ViewCallbacks {
@@ -32,6 +32,8 @@ export interface ViewCallbacks {
   onDelete: (p: Person) => void;
   onAdd: (p: Person) => void;
   onJumpBirthFamily: (unitKey: string) => void;
+  /** Recorded relations of a person, for hover tooltips and modals. */
+  getRelations: (p: Person) => PersonRelations;
 }
 
 const SIDE_COLOR: Record<LineSide, string> = {
@@ -65,6 +67,7 @@ export default function PedigreeView({
       onEdit={cb.onEdit}
       onDelete={cb.onDelete}
       onAdd={cb.onAdd}
+      relations={cb.getRelations(person)}
     />
   );
   return (

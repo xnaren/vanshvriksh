@@ -170,7 +170,6 @@ export default function TreeToolbar({
   role,
   canEdit,
   isOwner,
-  persons,
   roster,
   fullPersons,
   spouses,
@@ -182,7 +181,6 @@ export default function TreeToolbar({
   role: string;
   canEdit: boolean;
   isOwner: boolean;
-  persons: Pick<Person, "id" | "given_name" | "family_name">[];
   roster: RosterEntry[];
   fullPersons: Person[];
   spouses: SpouseLink[];
@@ -437,7 +435,8 @@ export default function TreeToolbar({
       {adding && (
         <AddRelativeModal
           treeId={treeId}
-          persons={persons}
+          persons={fullPersons}
+          spouses={spouses}
           onClose={() => setAdding(false)}
         />
       )}

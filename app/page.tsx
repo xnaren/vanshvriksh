@@ -4,7 +4,7 @@
 //     duplicating the header's Log in / Start tree. The header owns
 //     those actions; the hero owns the words.
 //   - Left: welcome, tagline, a short mission, the philosophy line.
-//   - Right: the Nehru example tree at full strength in its own
+//   - Right: the Mahabharata example tree at full strength in its own
 //     panel — an illustration, never a user's own tree.
 //   - Below: the four features in one row, and the Indian
 //     differentiators folded into a single line instead of a second
@@ -19,7 +19,7 @@ const FEATURES = [
   },
   {
     title: "📊 Visualize",
-    text: "Pedigree, circular, ancestor-chart, fan, hourglass, timeline and map views — not just one diagram.",
+    text: "Nine views, not just one diagram: pedigree, circular nodes, ancestor chart, fan, hourglass, descendant chart, timeline, map and outline.",
   },
   {
     title: "🔍 Find lost connections",
@@ -29,6 +29,18 @@ const FEATURES = [
     title: "🖼️ Preserve memories",
     text: "Photos, memories and stories on the people in your tree, so the past stays a living story.",
   },
+];
+
+const VIEWS = [
+  "Pedigree",
+  "Circular nodes",
+  "Ancestor chart",
+  "Fan",
+  "Hourglass",
+  "Descendant chart",
+  "Timeline",
+  "Map",
+  "Outline",
 ];
 
 export default function Home() {
@@ -72,14 +84,35 @@ export default function Home() {
             <p className="text-sm font-semibold mb-1">
               What a tree looks like — an example
             </p>
-            <p className="text-xs text-stone-500 mb-3">
-              The Nehru family, four generations from Motilal Nehru down to
-              Rajiv and Sanjay Gandhi. An illustration of the shape of a
+            <p className="text-xs text-stone-500 mb-2">
+              The Kuru family of the Mahābhārata, six generations from
+              Śāntanu down to Parīkṣit. An illustration of the shape of a
               tree — your tree will hold your own family.
             </p>
+            <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-stone-600 mb-3">
+              <span className="flex items-center gap-1.5">
+                <span className="w-3 h-3 rounded-sm bg-blue-100 border border-blue-500 inline-block" />
+                Pāṇḍava clan — Pāṇḍu's line
+              </span>
+              <span className="flex items-center gap-1.5">
+                <span className="w-3 h-3 rounded-sm bg-rose-100 border border-rose-600 inline-block" />
+                Kaurava clan — Dhṛtarāṣṭra's line
+              </span>
+              <span className="flex items-center gap-1.5">
+                <span className="w-3 h-3 rounded-sm bg-amber-100 border border-amber-600 inline-block" />
+                Karṇa — Kuntī's son, fought for the Kauravas
+              </span>
+            </div>
             <div className="overflow-x-auto">
               <ExampleTree className="w-full min-w-[560px] h-auto" />
             </div>
+            <p className="text-xs text-stone-500 mt-2">
+              Dhṛtarāṣṭra and Gāndhārī had a hundred sons and one daughter —
+              Duryodhana, Duḥśāsana and Duḥśalā are drawn here; the other 97
+              brothers are not. Draupadī was wife of all five Pāṇḍavas, so
+              she sits beside them with no single marriage link — her five
+              sons drop from their fathers instead.
+            </p>
           </div>
         </div>
       </div>
@@ -95,6 +128,16 @@ export default function Home() {
               <h3 className="font-semibold mb-1">{f.title}</h3>
               <p className="text-sm text-stone-600">{f.text}</p>
             </div>
+          ))}
+        </div>
+        <div className="flex flex-wrap justify-center gap-2 mt-6">
+          {VIEWS.map((v) => (
+            <span
+              key={v}
+              className="text-xs font-medium text-emerald-800 bg-emerald-50 border border-emerald-200 rounded-full px-3 py-1"
+            >
+              {v}
+            </span>
           ))}
         </div>
       </section>
