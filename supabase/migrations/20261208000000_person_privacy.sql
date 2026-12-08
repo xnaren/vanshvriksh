@@ -14,6 +14,9 @@
 -- Apply AFTER 20261028000000_admin_and_visibility.sql (5th migration).
 -- Safe to re-run: the column drop runs only while is_public still
 -- exists, and every policy is dropped before it is recreated.
+-- ORDER MATTERS: the old public policies reference is_public, so they
+-- must be dropped BEFORE the column can be dropped (Postgres refuses
+-- to drop a column other objects depend on, SQLSTATE 2BP01).
 --
 -- Enforcement notes:
 -- - The member select policy hides private persons from non-owners, so
@@ -31,6 +34,11 @@
 alter table public.persons
   add column if not exists privacy text not null default 'public'
   check (privacy in ('public', 'invite', 'private'));
+
+-- Drop the old public policies FIRST: they reference is_public, and
+-- the column cannot be dropped while they exist.
+drop policy if exists persons_select_public on public.persons;
+drop policy if exists spouses_select_public on public.spouses;
 
 -- Everyone starts public: the column default covers all existing
 -- rows, so there is no backfill from is_public — the old distinction
@@ -57,7 +65,6 @@ create policy persons_select_member on public.persons
   );
 
 -- Public viewers (no membership): only public persons of a public tree.
-drop policy if exists persons_select_public on public.persons;
 create policy persons_select_public on public.persons
   for select using (
     privacy = 'public'
@@ -89,7 +96,6 @@ create policy spouses_select_member on public.spouses
   );
 
 -- Public viewers: a spouse link shows only when both people are public.
-drop policy if exists spouses_select_public on public.spouses;
 create policy spouses_select_public on public.spouses
   for select using (
     exists (
