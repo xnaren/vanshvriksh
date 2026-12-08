@@ -307,8 +307,9 @@ export async function updatePerson(
   personId: string,
   formData: FormData
 ) {
-  const { supabase } = await requireUser();
+  const { supabase, user } = await requireUser();
   await assertCanEdit(treeId);
+  const role = await getTreeRole(treeId, user.id);
 
   const given_name = String(formData.get("given_name") ?? "").trim();
   if (!given_name) throw new Error("Name is required.");
@@ -320,10 +321,13 @@ export async function updatePerson(
     ...personDetails(formData),
     dod: String(formData.get("dod") ?? "") || null,
     is_living: formData.get("is_living") === "on",
-    // Unchecked = private: hidden from non-member viewers of a public
-    // tree, still fully visible to the tree's members.
-    is_public: formData.get("is_public") === "on",
   };
+  // Privacy is owner-only (like tree visibility): an editor submitting
+  // the form leaves it untouched instead of clobbering it.
+  const privacy = String(formData.get("privacy") ?? "");
+  if (role === "owner" && ["public", "invite", "private"].includes(privacy)) {
+    update.privacy = privacy;
+  }
   // undefined = photo untouched; null = removed; string = new upload.
   if (photo_url !== undefined) update.photo_url = photo_url;
 
@@ -384,6 +388,32 @@ async function handleAvatar(
   if (error) throw new Error(`Photo upload failed: ${error.message}`);
 
   return bucket.getPublicUrl(path).data.publicUrl;
+}
+
+/** Set one person's privacy (owners only). Used by the card toggle in
+ *  MemberCard/CircleView — the same owner-only rule as tree visibility,
+ *  so an editor can never flip someone to private and lose sight of
+ *  them (and the undo). */
+export async function updatePersonPrivacy(
+  treeId: string,
+  personId: string,
+  privacy: string
+) {
+  const { supabase, user } = await requireUser();
+  const role = await getTreeRole(treeId, user.id);
+  if (role !== "owner") {
+    throw new Error("Only the tree owner can change privacy.");
+  }
+  if (!["public", "invite", "private"].includes(privacy)) {
+    throw new Error("Choose public, invite-only, or private.");
+  }
+  const { error } = await supabase
+    .from("persons")
+    .update({ privacy })
+    .eq("id", personId)
+    .eq("tree_id", treeId);
+  if (error) throw new Error(error.message);
+  revalidatePath(`/trees/${treeId}`);
 }
 
 /** Delete a person's details (owners and editors). Children's parent links are set to

@@ -5,7 +5,8 @@
 "use client";
 
 import { useState } from "react";
-import type { Person, SpouseLink } from "@/lib/types";
+import type { Person, PersonPrivacy, SpouseLink } from "@/lib/types";
+import { PERSON_PRIVACY } from "@/lib/types";
 import { updatePerson } from "@/app/trees/[id]/actions";
 import { relationsOf } from "./tree-graph";
 import { displayName } from "./MemberCard";
@@ -25,6 +26,7 @@ export default function EditPersonModal({
   person,
   persons,
   spouses,
+  isOwner,
   onClose,
 }: {
   treeId: string;
@@ -32,6 +34,8 @@ export default function EditPersonModal({
   /** Whole tree, so the modal can list the person's recorded relations. */
   persons: Person[];
   spouses: SpouseLink[];
+  /** Only the owner can change privacy; editors see it read-only. */
+  isOwner: boolean;
   onClose: () => void;
 }) {
   const [busy, setBusy] = useState(false);
@@ -226,19 +230,42 @@ export default function EditPersonModal({
           </div>
 
           <div>
-            <label className="flex items-center gap-2 text-sm">
-              <input
-                type="checkbox"
-                name="is_public"
-                defaultChecked={person.is_public ?? true}
-                className="w-4 h-4"
-              />
-              Visible to public viewers
-            </label>
-            <p className="text-xs text-stone-500 mt-1">
-              Uncheck to hide this person from anyone who is not a member,
-              when this tree is public. Members always see everyone.
-            </p>
+            <span className="block text-sm font-medium mb-1">Privacy</span>
+            {isOwner ? (
+              <div className="space-y-1.5">
+                {(Object.keys(PERSON_PRIVACY) as PersonPrivacy[]).map(
+                  (key) => (
+                    <label
+                      key={key}
+                      className="flex items-start gap-2 text-sm"
+                    >
+                      <input
+                        type="radio"
+                        name="privacy"
+                        value={key}
+                        defaultChecked={
+                          (person.privacy ?? "public") === key
+                        }
+                        className="w-4 h-4 mt-0.5"
+                      />
+                      <span>
+                        <span className="font-medium">
+                          {PERSON_PRIVACY[key].label}
+                        </span>
+                        <span className="block text-xs text-stone-500">
+                          {PERSON_PRIVACY[key].hint}
+                        </span>
+                      </span>
+                    </label>
+                  )
+                )}
+              </div>
+            ) : (
+              <p className="text-sm text-stone-600">
+                {PERSON_PRIVACY[person.privacy ?? "public"].label} — only the
+                tree owner can change this.
+              </p>
+            )}
           </div>
 
           <div>

@@ -5,7 +5,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import type { Person } from "@/lib/types";
+import type { Person, PersonPrivacy } from "@/lib/types";
+import { PERSON_PRIVACY, nextPrivacy } from "@/lib/types";
 import type { PersonRelations } from "./tree-graph";
 
 /* ---------- tiny inline icons (no emoji) ---------- */
@@ -55,6 +56,97 @@ export const TrashIcon = ({ title }: { title: string }) => (
     <path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
   </IconBase>
 );
+
+/* ---------- privacy toggle ---------- */
+
+// Globe = public, people = invite-only, lock = private. One click steps
+// to the next tier (public → invite → private → public); the icon and
+// its color show the current tier at a glance.
+export function PrivacyIcon({
+  privacy,
+  title,
+}: {
+  privacy: PersonPrivacy;
+  title: string;
+}) {
+  if (privacy === "invite") {
+    return (
+      <IconBase title={title}>
+        <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
+        <circle cx="9" cy="7" r="4" />
+        <path d="M23 21v-2a4 4 0 0 0-3-3.87" />
+        <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+      </IconBase>
+    );
+  }
+  if (privacy === "private") {
+    return (
+      <IconBase title={title}>
+        <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
+        <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+      </IconBase>
+    );
+  }
+  return (
+    <IconBase title={title}>
+      <circle cx="12" cy="12" r="10" />
+      <line x1="2" y1="12" x2="22" y2="12" />
+      <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z" />
+    </IconBase>
+  );
+}
+
+const PRIVACY_TONE: Record<PersonPrivacy, string> = {
+  public: "text-emerald-600 hover:text-emerald-700 hover:bg-emerald-50",
+  invite: "text-amber-600 hover:text-amber-700 hover:bg-amber-50",
+  private: "text-stone-500 hover:text-stone-700 hover:bg-stone-100",
+};
+
+/** Owner-only toggle next to the + / edit / delete icons. Flips
+ *  optimistically and reverts (with an alert) if the save fails; the
+ *  server round-trip revalidates the tree, which settles the state. */
+export function PrivacyToggle({
+  person,
+  onPrivacyChange,
+}: {
+  person: Person;
+  onPrivacyChange: (p: Person, next: PersonPrivacy) => Promise<void>;
+}) {
+  const [current, setCurrent] = useState<PersonPrivacy>(
+    person.privacy ?? "public"
+  );
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    setCurrent(person.privacy ?? "public");
+  }, [person.privacy]);
+
+  const next = nextPrivacy(current);
+  const label = `Privacy: ${PERSON_PRIVACY[current].label} — click for ${PERSON_PRIVACY[next].label}`;
+  return (
+    <button
+      type="button"
+      title={label}
+      aria-label={label}
+      disabled={busy}
+      onClick={async () => {
+        if (busy) return;
+        const prev = current;
+        setCurrent(next);
+        setBusy(true);
+        try {
+          await onPrivacyChange(person, next);
+        } catch (err) {
+          setCurrent(prev);
+          alert((err as Error).message);
+        }
+        setBusy(false);
+      }}
+      className={`p-1 rounded transition-colors ${PRIVACY_TONE[current]}`}
+    >
+      <PrivacyIcon privacy={current} title={label} />
+    </button>
+  );
+}
 
 export function IconButton({
   title,
@@ -159,6 +251,10 @@ function MemberTooltip({ p, relations }: { p: Person; relations?: PersonRelation
         <DetailRow label="Native place" value={p.native_place} />
         <DetailRow label="Lives in" value={p.current_location} />
         <DetailRow label="Status" value={p.is_living ? "Living" : undefined} />
+        <DetailRow
+          label="Privacy"
+          value={PERSON_PRIVACY[p.privacy ?? "public"].label}
+        />
         {relations && (
           <div className="pt-1 mt-1 border-t border-stone-100 space-y-1">
             <DetailRow label="Father" value={relations.father ? displayName(relations.father) : null} />
@@ -185,19 +281,25 @@ function MemberTooltip({ p, relations }: { p: Person; relations?: PersonRelation
 export default function MemberCard({
   p,
   canEdit,
+  isOwner,
   zoom,
   onEdit,
   onDelete,
   onAdd,
+  onPrivacyChange,
   relations,
 }: {
   p: Person;
   canEdit: boolean;
+  /** Only the owner sees the privacy toggle (see updatePersonPrivacy). */
+  isOwner: boolean;
   /** Hides the tooltip when the canvas zoom changes (position would go stale). */
   zoom: number;
   onEdit: (p: Person) => void;
   onDelete: (p: Person) => void;
   onAdd: (p: Person) => void;
+  /** Owner-only privacy flip; the toggle reverts itself on failure. */
+  onPrivacyChange: (p: Person, next: PersonPrivacy) => Promise<void>;
   /** Recorded relations, shown in the hover tooltip when provided. */
   relations?: PersonRelations;
 }) {
@@ -310,6 +412,9 @@ export default function MemberCard({
       </div>
       {canEdit && (
         <div className="absolute top-1 right-1 flex">
+          {isOwner && (
+            <PrivacyToggle person={p} onPrivacyChange={onPrivacyChange} />
+          )}
           <IconButton
             title={`Add a relative of ${name}`}
             onClick={() => onAdd(p)}

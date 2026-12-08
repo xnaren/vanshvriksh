@@ -2,11 +2,12 @@
 // icon controls (TreeToolbar) render into the app header's slot, so
 // this page is just the canvas.
 //
-// Access: members see everything (RLS enforces their role); a public
-// tree is also viewable without signing in and without membership —
-// read-only, with no roster, and with private persons/spouses already
-// filtered out by the public RLS policies. Private/invite trees still
-// 404 for non-members.
+// Access: members see public + invite persons (RLS enforces their role;
+// private persons are owner-only); a public tree is also viewable
+// without signing in and without membership — read-only, with no
+// roster, and with invite/private persons and their spouse links
+// already filtered out by the public RLS policies. Private/invite
+// trees still 404 for non-members.
 import { notFound, redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { getTreeRole } from "@/lib/auth";
@@ -88,6 +89,7 @@ export default async function TreePage({
         spouses={spouseList}
         treeId={treeId}
         canEdit={canEdit}
+        isOwner={role === "owner"}
       />
     </div>
   );

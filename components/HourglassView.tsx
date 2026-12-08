@@ -35,10 +35,12 @@ export default function HourglassView({
     <MemberCard
       p={person}
       canEdit={cb.canEdit}
+      isOwner={cb.isOwner}
       zoom={cb.zoom}
       onEdit={cb.onEdit}
       onDelete={cb.onDelete}
       onAdd={cb.onAdd}
+      onPrivacyChange={cb.onPrivacyChange}
       relations={cb.getRelations(person)}
     />
   );

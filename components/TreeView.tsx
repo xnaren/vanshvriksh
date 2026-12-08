@@ -5,8 +5,8 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import type { Person, SpouseLink } from "@/lib/types";
-import { deletePerson } from "@/app/trees/[id]/actions";
+import type { Person, PersonPrivacy, SpouseLink } from "@/lib/types";
+import { deletePerson, updatePersonPrivacy } from "@/app/trees/[id]/actions";
 import EditPersonModal from "./EditPersonModal";
 import AddRelativeModal from "./AddRelativeModal";
 import PedigreeView, { type ViewCallbacks } from "./PedigreeView";
@@ -123,11 +123,14 @@ export default function TreeView({
   spouses,
   treeId,
   canEdit,
+  isOwner,
 }: {
   persons: Person[];
   spouses: SpouseLink[];
   treeId: string;
   canEdit: boolean;
+  /** Only the owner sees (and can use) the privacy toggle. */
+  isOwner: boolean;
 }) {
   const [view, setView] = useState<View>("pedigree");
   const [focusId, setFocusId] = useState<string | null>(null);
@@ -329,6 +332,13 @@ export default function TreeView({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [persons, spouses, view]);
 
+  /** Owner-only privacy flip from the card toggle. Throws on failure
+   *  so the toggle can revert itself; success revalidates the tree and
+   *  the fresh server props settle the icon. */
+  async function handlePrivacyChange(p: Person, next: PersonPrivacy) {
+    await updatePersonPrivacy(treeId, p.id, next);
+  }
+
   async function handleDelete(p: Person) {
     if (
       !confirm(
@@ -378,10 +388,12 @@ export default function TreeView({
 
   const cb: ViewCallbacks = {
     canEdit,
+    isOwner,
     zoom,
     onEdit: setEditing,
     onDelete: handleDelete,
     onAdd: setAddingFor,
+    onPrivacyChange: handlePrivacyChange,
     onJumpBirthFamily: jumpToUnit,
     getRelations: (p) => relationsOf(persons, spouses, p.id),
   };
@@ -581,6 +593,7 @@ export default function TreeView({
           person={editing}
           persons={persons}
           spouses={spouses}
+          isOwner={isOwner}
           onClose={() => setEditing(null)}
         />
       )}

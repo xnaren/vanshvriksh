@@ -72,10 +72,12 @@ export default function AncestorChartView({
           <MemberCard
             p={n.person}
             canEdit={cb.canEdit}
+            isOwner={cb.isOwner}
             zoom={cb.zoom}
             onEdit={cb.onEdit}
             onDelete={cb.onDelete}
             onAdd={cb.onAdd}
+            onPrivacyChange={cb.onPrivacyChange}
             relations={cb.getRelations(n.person)}
           />
           {n.hasParents && (

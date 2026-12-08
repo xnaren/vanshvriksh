@@ -21,16 +21,20 @@
 "use client";
 
 import { useMemo } from "react";
-import type { Person, SpouseLink } from "@/lib/types";
+import type { Person, PersonPrivacy, SpouseLink } from "@/lib/types";
 import { layoutSingleTree, type LineSide, type PersonRelations } from "./tree-graph";
 import MemberCard, { displayName } from "./MemberCard";
 
 export interface ViewCallbacks {
   canEdit: boolean;
+  /** Only the owner sees (and can use) the privacy toggle. */
+  isOwner: boolean;
   zoom: number;
   onEdit: (p: Person) => void;
   onDelete: (p: Person) => void;
   onAdd: (p: Person) => void;
+  /** Owner-only privacy flip; the toggle reverts itself on failure. */
+  onPrivacyChange: (p: Person, next: PersonPrivacy) => Promise<void>;
   onJumpBirthFamily: (unitKey: string) => void;
   /** Recorded relations of a person, for hover tooltips and modals. */
   getRelations: (p: Person) => PersonRelations;
@@ -63,10 +67,12 @@ export default function PedigreeView({
     <MemberCard
       p={person}
       canEdit={cb.canEdit}
+      isOwner={cb.isOwner}
       zoom={cb.zoom}
       onEdit={cb.onEdit}
       onDelete={cb.onDelete}
       onAdd={cb.onAdd}
+      onPrivacyChange={cb.onPrivacyChange}
       relations={cb.getRelations(person)}
     />
   );

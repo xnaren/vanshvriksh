@@ -21,8 +21,10 @@ import {
   IconButton,
   PlusIcon,
   PencilIcon,
+  PrivacyToggle,
   TrashIcon,
 } from "./MemberCard";
+import { PERSON_PRIVACY } from "@/lib/types";
 import type { ViewCallbacks } from "./PedigreeView";
 
 const NODE_D = 124;
@@ -53,6 +55,7 @@ function CircleNode({
   // recorded relations (same facts as the MemberCard hover elsewhere).
   const rel = cb.getRelations(p);
   const titleBits = [name];
+  titleBits.push(`Privacy: ${PERSON_PRIVACY[p.privacy ?? "public"].label}`);
   if (rel.father) titleBits.push(`Father: ${displayName(rel.father)}`);
   if (rel.mother) titleBits.push(`Mother: ${displayName(rel.mother)}`);
   if (rel.spouse) titleBits.push(`Spouse: ${displayName(rel.spouse)}`);
@@ -103,6 +106,9 @@ function CircleNode({
       </div>
       {cb.canEdit && (
         <div className="absolute top-1 right-1 flex bg-white/90 rounded-full shadow-sm opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity">
+          {cb.isOwner && (
+            <PrivacyToggle person={p} onPrivacyChange={cb.onPrivacyChange} />
+          )}
           <IconButton
             title={`Add a relative of ${name}`}
             onClick={() => cb.onAdd(p)}
